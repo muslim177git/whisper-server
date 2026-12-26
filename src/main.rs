@@ -12,6 +12,9 @@
 //! Env: `WHISPER_MODEL` (default `models/ggml-base.bin`), `WHISPER_PORT` (default `8080`),
 //! `WHISPER_USE_GPU` (default `1` = Metal; `0`/`false` → CPU-only context).
 //! Audio: 16 kHz mono WAV, the format DeskDive sends to controlled HTTP transcribers.
+//!
+//! Routes: `POST /v1/audio/transcriptions` (transcribe), `GET /v1/models` (model list,
+//! what `deskdive doctor` probes for reachability).
 
 use std::io::Cursor;
 use std::sync::{Arc, Mutex};
@@ -19,13 +22,24 @@ use std::sync::{Arc, Mutex};
 use axum::{
     extract::{DefaultBodyLimit, Multipart, State},
     http::StatusCode,
-    routing::post,
+    routing::{get, post},
     Json, Router,
 };
 use hound::WavReader;
 use whisper_rs::{
     get_lang_str, FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters,
 };
+
+/// OpenAI-compatible model list for the models the server serves.
+async fn models() -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "object": "list",
+        "data": [{
+            "id": "whisper-1",
+            "object": "model",
+        }],
+    }))
+}
 
 struct AppState {
     ctx: Mutex<WhisperContext>,
@@ -153,6 +167,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let app = Router::new()
         .route("/v1/audio/transcriptions", post(transcribe))
+        .route("/v1/models", get(models))
         .layer(DefaultBodyLimit::max(64 * 1024 * 1024))
         .with_state(state);
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
