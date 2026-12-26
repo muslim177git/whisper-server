@@ -110,10 +110,10 @@ async fn transcribe(
             .create_state()
             .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 5 });
-        match &language {
-            Some(l) => params.set_language(Some(l.as_str())),
-            None => params.set_detect_language(true),
-        }
+        // `set_language(None)` (nullptr) makes whisper.cpp auto-detect the language and
+        // then transcribe. Do NOT use `set_detect_language(true)`: in whisper.cpp it
+        // returns right after detection and leaves the transcript empty.
+        params.set_language(language.as_deref());
         st.full(params, &samples)
             .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
         let mut text = String::new();
