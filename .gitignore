@@ -1,0 +1,9 @@
+# Build artifacts
+/target
+/Cargo.lock.bak
+
+# Whisper model weights — downloaded on demand (see README)
+/models/*.bin
+
+# OS / editor noise
+.DS_Store
